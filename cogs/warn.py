@@ -1,0 +1,208 @@
+import aiosqlite
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from database.warndb import (
+    DB_PATH,
+    MAX_REASON_LENGTH,
+    MAX_WARNINGS,
+    add_warn,
+    get_warn,
+    remove_warn,
+    remove_warn_by_id,
+)
+
+
+class WarnCog(commands.Cog):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+
+    async def _send_warnings(
+        self,
+        interaction: discord.Interaction,
+        user: discord.User | discord.Member,
+        *,
+        show_id: bool = False,
+    ) -> None:
+        guild_id = interaction.guild_id
+        assert guild_id is not None
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+
+            warnings = await get_warn(db, guild_id, user.id)
+
+        if not warnings:
+            await interaction.response.send_message(
+                content=f"{user.mention}님은 받은 경고가 없습니다.", ephemeral=True
+            )
+            return
+
+        warning_entries = [
+            (f"경고 ID: {row['id']}\n" if show_id else "")
+            + f"사유: {row['reason']}\n"
+            + f"처리자: <@{row['moderator_id']}>"
+            for row in warnings
+        ]
+
+        message = "\n\n".join(warning_entries)
+        await interaction.response.send_message(
+            content=f"{user.mention}님의 경고\n\n{message}", ephemeral=True
+        )
+
+    @app_commands.command(name="경고_조회", description="본인의 경고를 조회합니다.")
+    @app_commands.guild_only()
+    async def get_warnings_command(self, interaction: discord.Interaction) -> None:
+        user = interaction.user
+        await self._send_warnings(interaction, user, show_id=False)
+
+    @app_commands.command(
+        name="사용자_경고_조회",
+        description="특정 유저의 경고를 조회합니다.(관리자용)",
+    )
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(user="경고를 조회할 대상")
+    async def get_warnings_admin_command(
+        self, interaction: discord.Interaction, user: discord.Member
+    ) -> None:
+        await self._send_warnings(interaction, user, show_id=True)
+
+    @app_commands.command(
+        name="경고_지급", description="특정 유저에게 경고를 지급합니다.(관리자용)"
+    )
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(
+        user="경고를 지급할 사용자", amount="경고 횟수", reason="경고 사유"
+    )
+    async def add_warning_command(
+        self,
+        interaction: discord.Interaction,
+        user: discord.Member,
+        amount: app_commands.Range[int, 1, MAX_WARNINGS],
+        reason: app_commands.Range[str, 1, MAX_REASON_LENGTH],
+    ) -> None:
+        guild = interaction.guild
+        assert guild is not None
+
+        guild_id = guild.id
+        guild_name = guild.name
+
+        moderator_id = interaction.user.id
+        async with aiosqlite.connect(DB_PATH) as db:
+            await add_warn(db, guild_id, user.id, moderator_id, reason, amount)
+
+        success_message = f"{user.mention}님에게 {amount}회의 경고가 지급되었습니다."
+
+        await interaction.response.send_message(
+            content=success_message,
+            ephemeral=True,
+        )
+
+        try:
+            await user.send(
+                f"**{guild_name}** 서버에서 경고 {amount}회를 받았습니다.\n"
+                f"사유: {reason}"
+            )
+        except discord.Forbidden:
+            dm_status = "대상자에게 DM을 보낼 수 없습니다."
+        except discord.HTTPException:
+            dm_status = "DM 전송 중 오류가 발생했습니다."
+        else:
+            dm_status = "DM 알림 전송 완료"
+
+        await interaction.edit_original_response(
+            content=f"{success_message}\n\n{dm_status}"
+        )
+
+    @app_commands.command(
+        name="경고_차감", description="특정 유저의 경고를 차감합니다.(관리자용)"
+    )
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(user="경고를 차감할 사용자", amount="경고 차감 횟수")
+    async def remove_warning_command(
+        self,
+        interaction: discord.Interaction,
+        user: discord.Member,
+        amount: app_commands.Range[int, 1, MAX_WARNINGS],
+    ) -> None:
+        guild = interaction.guild
+        assert guild is not None
+
+        guild_id = guild.id
+        guild_name = guild.name
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            await remove_warn(db, guild_id, user.id, amount)
+
+        success_message = f"{user.mention}님의 경고를 {amount}회 차감하였습니다."
+
+        await interaction.response.send_message(
+            content=success_message,
+            ephemeral=True,
+        )
+
+        try:
+            await user.send(
+                f"**{guild_name}** 서버의 경고가 {amount}회 차감되었습니다."
+            )
+        except discord.Forbidden:
+            dm_status = "대상자에게 DM을 보낼 수 없습니다."
+        except discord.HTTPException:
+            dm_status = "DM 전송 중 오류가 발생했습니다."
+        else:
+            dm_status = "DM 알림 전송 완료"
+
+        await interaction.edit_original_response(
+            content=f"{success_message}\n\n{dm_status}"
+        )
+
+    @app_commands.command(
+        name="경고_id_차감",
+        description="경고 ID를 지정하여 특정 경고 기록 1개를 삭제합니다.(관리자용)",
+    )
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(warn_id="사용자_경고_조회에서 조회한 경고 ID")
+    async def remove_warning_by_id_command(
+        self, interaction: discord.Interaction, warn_id: int
+    ) -> None:
+        guild = interaction.guild
+        assert guild is not None
+
+        guild_id = guild.id
+        guild_name = guild.name
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            user_id = await remove_warn_by_id(db, warn_id, guild_id)
+
+        success_message = f"<@{user_id}>님의 경고(ID: {warn_id})를 삭제하였습니다."
+
+        await interaction.response.send_message(
+            content=success_message,
+            ephemeral=True,
+        )
+
+        try:
+            user = await self.bot.fetch_user(user_id)
+            await user.send(
+                f"**{guild_name}** 서버에서 받은 경고 1회가 차감되었습니다."
+            )
+        except discord.NotFound:
+            dm_status = "대상자를 찾을 수 없습니다."
+        except discord.Forbidden:
+            dm_status = "대상자에게 DM을 보낼 수 없습니다."
+        except discord.HTTPException:
+            dm_status = "사용자 조회 또는 DM 전송 중 오류가 발생했습니다."
+        else:
+            dm_status = "DM 알림 전송 완료"
+
+        await interaction.edit_original_response(
+            content=f"{success_message}\n\n{dm_status}"
+        )
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(WarnCog(bot))
