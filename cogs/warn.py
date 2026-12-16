@@ -9,6 +9,7 @@ from database.warndb import (
     MAX_WARNINGS,
     add_warn,
     get_warn,
+    get_warn_user_id,
     remove_warn,
     remove_warn_by_id,
 )
@@ -222,9 +223,21 @@ class WarnCog(commands.Cog):
         guild_name = guild.name
 
         async with aiosqlite.connect(DB_PATH) as db:
-            user_id = await remove_warn_by_id(db, warn_id, guild_id)
+            user_id = await get_warn_user_id(db, warn_id, guild_id)
 
-        success_message = f"<@{user_id}>님의 경고(ID: {warn_id})를 삭제하였습니다."
+        try:
+            member = await guild.fetch_member(user_id)
+        except discord.NotFound:
+            raise app_commands.CheckFailure(
+                "대상자가 현재 서버에 속해 있지 않습니다."
+            ) from None
+
+        self._check_permission(interaction, member)
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            await remove_warn_by_id(db, warn_id, guild_id)
+
+        success_message = f"{member.mention}님의 경고(ID: {warn_id})를 삭제하였습니다."
 
         await interaction.response.send_message(
             content=success_message,
@@ -232,16 +245,13 @@ class WarnCog(commands.Cog):
         )
 
         try:
-            user = await self.bot.fetch_user(user_id)
-            await user.send(
+            await member.send(
                 f"**{guild_name}** 서버에서 받은 경고 1회가 차감되었습니다."
             )
-        except discord.NotFound:
-            dm_status = "대상자를 찾을 수 없습니다."
         except discord.Forbidden:
             dm_status = "대상자에게 DM을 보낼 수 없습니다."
         except discord.HTTPException:
-            dm_status = "사용자 조회 또는 DM 전송 중 오류가 발생했습니다."
+            dm_status = "DM 전송 중 오류가 발생했습니다."
         else:
             dm_status = "DM 알림 전송 완료"
 
