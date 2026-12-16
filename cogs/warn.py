@@ -9,6 +9,7 @@ from database.warndb import (
     MAX_WARNINGS,
     add_warn,
     get_warn,
+    get_warn_user_id,
     remove_warn,
     remove_warn_by_id,
 )
@@ -17,6 +18,39 @@ from database.warndb import (
 class WarnCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+
+    def _check_permission(
+        self,
+        interaction: discord.Interaction,
+        target: discord.Member,
+    ) -> None:
+        guild = interaction.guild
+        moderator = interaction.user
+
+        if guild is None:
+            raise app_commands.CheckFailure("서버 정보를 가져올 수 없습니다.")
+
+        if target.guild.id != guild.id:
+            raise app_commands.CheckFailure("대상자가 현재 서버에 속해 있지 않습니다.")
+
+        if not isinstance(moderator, discord.Member):
+            raise app_commands.CheckFailure(
+                "명령어 실행자의 서버 정보를 가져올 수 없습니다."
+            )
+
+        if moderator.id == target.id:
+            raise app_commands.CheckFailure("자기 자신의 경고를 변경할 수 없습니다.")
+
+        if target.bot:
+            raise app_commands.CheckFailure("봇의 경고를 변경할 수 없습니다.")
+
+        if target.id == guild.owner_id:
+            raise app_commands.CheckFailure("서버 소유주의 경고를 변경할 수 없습니다.")
+
+        if moderator.id != guild.owner_id and target.top_role >= moderator.top_role:
+            raise app_commands.CheckFailure(
+                "대상자의 역할 서열이 실행자보다 높거나 동일합니다."
+            )
 
     async def _send_warnings(
         self,
@@ -27,6 +61,7 @@ class WarnCog(commands.Cog):
     ) -> None:
         guild_id = interaction.guild_id
         assert guild_id is not None
+
         async with aiosqlite.connect(DB_PATH) as db:
             db.row_factory = aiosqlite.Row
 
@@ -34,7 +69,8 @@ class WarnCog(commands.Cog):
 
         if not warnings:
             await interaction.response.send_message(
-                content=f"{user.mention}님은 받은 경고가 없습니다.", ephemeral=True
+                content=f"{user.mention}님은 받은 경고가 없습니다.",
+                ephemeral=True,
             )
             return
 
@@ -47,10 +83,14 @@ class WarnCog(commands.Cog):
 
         message = "\n\n".join(warning_entries)
         await interaction.response.send_message(
-            content=f"{user.mention}님의 경고\n\n{message}", ephemeral=True
+            content=f"{user.mention}님의 경고\n\n{message}",
+            ephemeral=True,
         )
 
-    @app_commands.command(name="경고_조회", description="본인의 경고를 조회합니다.")
+    @app_commands.command(
+        name="경고_조회",
+        description="본인의 경고를 조회합니다.",
+    )
     @app_commands.guild_only()
     async def get_warnings_command(self, interaction: discord.Interaction) -> None:
         user = interaction.user
@@ -64,12 +104,15 @@ class WarnCog(commands.Cog):
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 조회할 대상")
     async def get_warnings_admin_command(
-        self, interaction: discord.Interaction, user: discord.Member
+        self,
+        interaction: discord.Interaction,
+        user: discord.User | discord.Member,
     ) -> None:
         await self._send_warnings(interaction, user, show_id=True)
 
     @app_commands.command(
-        name="경고_지급", description="특정 유저에게 경고를 지급합니다.(관리자용)"
+        name="경고_지급",
+        description="특정 유저에게 경고를 지급합니다.(관리자용)",
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
@@ -83,6 +126,8 @@ class WarnCog(commands.Cog):
         amount: app_commands.Range[int, 1, MAX_WARNINGS],
         reason: app_commands.Range[str, 1, MAX_REASON_LENGTH],
     ) -> None:
+        self._check_permission(interaction, user)
+
         guild = interaction.guild
         assert guild is not None
 
@@ -117,7 +162,8 @@ class WarnCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="경고_차감", description="특정 유저의 경고를 차감합니다.(관리자용)"
+        name="경고_차감",
+        description="특정 유저의 경고를 차감합니다.(관리자용)",
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
@@ -128,6 +174,7 @@ class WarnCog(commands.Cog):
         user: discord.Member,
         amount: app_commands.Range[int, 1, MAX_WARNINGS],
     ) -> None:
+        self._check_permission(interaction, user)
         guild = interaction.guild
         assert guild is not None
 
@@ -176,9 +223,21 @@ class WarnCog(commands.Cog):
         guild_name = guild.name
 
         async with aiosqlite.connect(DB_PATH) as db:
-            user_id = await remove_warn_by_id(db, warn_id, guild_id)
+            user_id = await get_warn_user_id(db, warn_id, guild_id)
 
-        success_message = f"<@{user_id}>님의 경고(ID: {warn_id})를 삭제하였습니다."
+        try:
+            member = await guild.fetch_member(user_id)
+        except discord.NotFound:
+            raise app_commands.CheckFailure(
+                "대상자가 현재 서버에 속해 있지 않습니다."
+            ) from None
+
+        self._check_permission(interaction, member)
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            await remove_warn_by_id(db, warn_id, guild_id)
+
+        success_message = f"{member.mention}님의 경고(ID: {warn_id})를 삭제하였습니다."
 
         await interaction.response.send_message(
             content=success_message,
@@ -186,16 +245,13 @@ class WarnCog(commands.Cog):
         )
 
         try:
-            user = await self.bot.fetch_user(user_id)
-            await user.send(
+            await member.send(
                 f"**{guild_name}** 서버에서 받은 경고 1회가 차감되었습니다."
             )
-        except discord.NotFound:
-            dm_status = "대상자를 찾을 수 없습니다."
         except discord.Forbidden:
             dm_status = "대상자에게 DM을 보낼 수 없습니다."
         except discord.HTTPException:
-            dm_status = "사용자 조회 또는 DM 전송 중 오류가 발생했습니다."
+            dm_status = "DM 전송 중 오류가 발생했습니다."
         else:
             dm_status = "DM 알림 전송 완료"
 

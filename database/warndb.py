@@ -51,6 +51,27 @@ async def get_warn(
     return list(await cursor.fetchall())
 
 
+async def get_warn_user_id(
+    db: aiosqlite.Connection, warn_id: int, guild_id: int
+) -> int:
+    cursor = await db.execute(
+        """
+        SELECT user_id
+        FROM warnings
+        WHERE id = ?
+        AND guild_id = ?
+        """,
+        (warn_id, guild_id),
+    )
+
+    row = await cursor.fetchone()
+
+    if not row:
+        raise ValueError("존재하지 않는 경고 ID입니다.")
+
+    return row[0]
+
+
 async def count_warnings(db: aiosqlite.Connection, guild_id: int, user_id: int) -> int:
     cursor = await db.execute(
         """
