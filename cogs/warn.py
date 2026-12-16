@@ -18,6 +18,39 @@ class WarnCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
+    def _check_permission(
+        self,
+        interaction: discord.Interaction,
+        target: discord.Member,
+    ) -> None:
+        guild = interaction.guild
+        moderator = interaction.user
+
+        if guild is None:
+            raise app_commands.CheckFailure("서버 정보를 가져올 수 없습니다.")
+
+        if target.guild.id != guild.id:
+            raise app_commands.CheckFailure("대상자가 현재 서버에 속해 있지 않습니다.")
+
+        if not isinstance(moderator, discord.Member):
+            raise app_commands.CheckFailure(
+                "명령어 실행자의 서버 정보를 가져올 수 없습니다."
+            )
+
+        if moderator.id == target.id:
+            raise app_commands.CheckFailure("자기 자신의 경고를 변경할 수 없습니다.")
+
+        if target.bot:
+            raise app_commands.CheckFailure("봇의 경고를 변경할 수 없습니다.")
+
+        if target.id == guild.owner_id:
+            raise app_commands.CheckFailure("서버 소유주의 경고를 변경할 수 없습니다.")
+
+        if moderator.id != guild.owner_id and target.top_role >= moderator.top_role:
+            raise app_commands.CheckFailure(
+                "대상자의 역할 서열이 실행자보다 높거나 동일합니다."
+            )
+
     async def _send_warnings(
         self,
         interaction: discord.Interaction,
@@ -27,6 +60,7 @@ class WarnCog(commands.Cog):
     ) -> None:
         guild_id = interaction.guild_id
         assert guild_id is not None
+
         async with aiosqlite.connect(DB_PATH) as db:
             db.row_factory = aiosqlite.Row
 
@@ -34,7 +68,8 @@ class WarnCog(commands.Cog):
 
         if not warnings:
             await interaction.response.send_message(
-                content=f"{user.mention}님은 받은 경고가 없습니다.", ephemeral=True
+                content=f"{user.mention}님은 받은 경고가 없습니다.",
+                ephemeral=True,
             )
             return
 
@@ -47,10 +82,14 @@ class WarnCog(commands.Cog):
 
         message = "\n\n".join(warning_entries)
         await interaction.response.send_message(
-            content=f"{user.mention}님의 경고\n\n{message}", ephemeral=True
+            content=f"{user.mention}님의 경고\n\n{message}",
+            ephemeral=True,
         )
 
-    @app_commands.command(name="경고_조회", description="본인의 경고를 조회합니다.")
+    @app_commands.command(
+        name="경고_조회",
+        description="본인의 경고를 조회합니다.",
+    )
     @app_commands.guild_only()
     async def get_warnings_command(self, interaction: discord.Interaction) -> None:
         user = interaction.user
@@ -64,12 +103,15 @@ class WarnCog(commands.Cog):
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 조회할 대상")
     async def get_warnings_admin_command(
-        self, interaction: discord.Interaction, user: discord.Member
+        self,
+        interaction: discord.Interaction,
+        user: discord.User | discord.Member,
     ) -> None:
         await self._send_warnings(interaction, user, show_id=True)
 
     @app_commands.command(
-        name="경고_지급", description="특정 유저에게 경고를 지급합니다.(관리자용)"
+        name="경고_지급",
+        description="특정 유저에게 경고를 지급합니다.(관리자용)",
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
@@ -83,6 +125,8 @@ class WarnCog(commands.Cog):
         amount: app_commands.Range[int, 1, MAX_WARNINGS],
         reason: app_commands.Range[str, 1, MAX_REASON_LENGTH],
     ) -> None:
+        self._check_permission(interaction, user)
+
         guild = interaction.guild
         assert guild is not None
 
@@ -117,7 +161,8 @@ class WarnCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="경고_차감", description="특정 유저의 경고를 차감합니다.(관리자용)"
+        name="경고_차감",
+        description="특정 유저의 경고를 차감합니다.(관리자용)",
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
@@ -128,6 +173,7 @@ class WarnCog(commands.Cog):
         user: discord.Member,
         amount: app_commands.Range[int, 1, MAX_WARNINGS],
     ) -> None:
+        self._check_permission(interaction, user)
         guild = interaction.guild
         assert guild is not None
 
