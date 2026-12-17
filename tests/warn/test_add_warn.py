@@ -196,3 +196,70 @@ async def test_add_warnings_exceeds_limit(
     reasons = Counter(row[3] for row in rows)
     assert reasons[initial_reason] == initial_amount
     assert reasons[additional_reason] == 0
+
+
+@pytest.mark.asyncio
+async def test_add_warnings_guild_isolation(initialized_db_path: Path) -> None:
+    initial_guild_id = 1
+    additional_guild_id = 2
+    reason = "테스트"
+
+    before = int(datetime.now(UTC).timestamp())
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        await warndb.add_warn(
+            db, initial_guild_id, USER_ID, MODERATOR_ID, reason, MAX_WARNINGS
+        )
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        await warndb.add_warn(
+            db, additional_guild_id, USER_ID, MODERATOR_ID, reason, MAX_WARNINGS
+        )
+
+    after = int(datetime.now(UTC).timestamp())
+
+    rows = await _fetch_all_warnings(initialized_db_path)
+
+    assert len(rows) == MAX_WARNINGS * 2
+
+    for row in rows:
+        assert before <= row[4] <= after
+        assert row[1:4] == (USER_ID, MODERATOR_ID, reason)
+
+    guild_counts = Counter(row[0] for row in rows)
+    assert guild_counts[initial_guild_id] == MAX_WARNINGS
+    assert guild_counts[additional_guild_id] == MAX_WARNINGS
+
+
+@pytest.mark.asyncio
+async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
+    initial_user_id = 1
+    additional_user_id = 2
+    reason = "테스트"
+
+    before = int(datetime.now(UTC).timestamp())
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        await warndb.add_warn(
+            db, GUILD_ID, initial_user_id, MODERATOR_ID, reason, MAX_WARNINGS
+        )
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        await warndb.add_warn(
+            db, GUILD_ID, additional_user_id, MODERATOR_ID, reason, MAX_WARNINGS
+        )
+
+    after = int(datetime.now(UTC).timestamp())
+
+    rows = await _fetch_all_warnings(initialized_db_path)
+
+    assert len(rows) == MAX_WARNINGS * 2
+
+    for row in rows:
+        assert before <= row[4] <= after
+        assert row[0] == GUILD_ID
+        assert row[2:4] == (MODERATOR_ID, reason)
+
+    user_counts = Counter(row[1] for row in rows)
+    assert user_counts[initial_user_id] == MAX_WARNINGS
+    assert user_counts[additional_user_id] == MAX_WARNINGS
