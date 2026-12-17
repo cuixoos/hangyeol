@@ -1,4 +1,3 @@
-import re
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,6 +8,13 @@ import pytest
 
 from database import warndb
 from database.warndb import MAX_REASON_LENGTH, MAX_WARNINGS
+from exceptions.warning import (
+    EmptyWarningReasonError,
+    WarningAmountHighError,
+    WarningAmountLowError,
+    WarningLimitExceededError,
+    WarningReasonLongError,
+)
 
 GUILD_ID = 1
 USER_ID = 2
@@ -62,28 +68,28 @@ async def test_add_warnings_valid(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "reason, amount, expected_message",
+    "reason, amount, expected_exception",
     [
-        ("테스트", MAX_WARNINGS + 1, f"amount는 {MAX_WARNINGS} 이하"),
+        ("테스트", MAX_WARNINGS + 1, WarningAmountHighError),
         (
             "아" * (MAX_REASON_LENGTH + 1),
             1,
-            f"경고 사유는 {MAX_REASON_LENGTH}자",
+            WarningReasonLongError,
         ),
-        ("", 1, "경고 사유를 입력해야"),
-        ("테스트", 0, "amount는 1 이상"),
-        ("테스트", -1, "amount는 1 이상"),
-        ("   ", 1, "경고 사유를 입력해야"),
+        ("", 1, EmptyWarningReasonError),
+        ("테스트", 0, WarningAmountLowError),
+        ("테스트", -1, WarningAmountLowError),
+        ("   ", 1, EmptyWarningReasonError),
     ],
 )
 async def test_add_warnings_invalid(
     initialized_db_path: Path,
     reason: str,
     amount: int,
-    expected_message: str,
+    expected_exception: type[ValueError],
 ) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
-        with pytest.raises(ValueError, match=re.escape(expected_message)):
+        with pytest.raises(expected_exception):
             await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount)
 
     rows = await _fetch_all_warnings(initialized_db_path)
@@ -167,10 +173,7 @@ async def test_add_warnings_exceeds_limit(
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        with pytest.raises(
-            ValueError,
-            match=re.escape(f"경고는 {MAX_WARNINGS}회를 초과할 수 없습니다."),
-        ):
+        with pytest.raises(WarningLimitExceededError):
             await warndb.add_warn(
                 db,
                 GUILD_ID,

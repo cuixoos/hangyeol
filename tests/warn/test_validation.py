@@ -1,8 +1,10 @@
-import re
-
 import pytest
 
 from database.warndb import MAX_WARNINGS, _check_amount
+from exceptions.warning import (
+    WarningAmountHighError,
+    WarningAmountLowError,
+)
 
 
 @pytest.mark.parametrize("amount", [1, MAX_WARNINGS])
@@ -11,13 +13,15 @@ def test_check_amount_valid(amount: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "amount, expected_message",
+    "amount, expected_exception",
     [
-        (0, "amount는 1 이상"),
-        (-1, "amount는 1 이상"),
-        (MAX_WARNINGS + 1, f"amount는 {MAX_WARNINGS} 이하"),
+        (0, WarningAmountLowError),
+        (-1, WarningAmountLowError),
+        (MAX_WARNINGS + 1, WarningAmountHighError),
     ],
 )
-def test_check_amount_invalid(amount: int, expected_message: str) -> None:
-    with pytest.raises(ValueError, match=re.escape(expected_message)):
+def test_check_amount_invalid(
+    amount: int, expected_exception: type[ValueError]
+) -> None:
+    with pytest.raises(expected_exception):
         _check_amount(amount)
