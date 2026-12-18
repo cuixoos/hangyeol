@@ -6,9 +6,6 @@ from pathlib import Path
 
 import aiosqlite
 import pytest
-
-from database import warndb
-from database.warndb import MAX_REASON_LENGTH, MAX_WARNINGS
 from helpers import (
     GUILD_ID,
     MODERATOR_ID,
@@ -16,6 +13,9 @@ from helpers import (
     WarningRow,
     fetch_all_warnings,
 )
+
+from database import warndb
+from database.warndb import MAX_REASON_LENGTH, MAX_WARNINGS
 from exceptions.warning import (
     EmptyWarningReasonError,
     WarningAmountHighError,
@@ -23,6 +23,7 @@ from exceptions.warning import (
     WarningLimitExceededError,
     WarningReasonLongError,
 )
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
