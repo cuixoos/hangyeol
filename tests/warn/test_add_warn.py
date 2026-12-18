@@ -25,6 +25,15 @@ WarningRow = tuple[int, int, int, str, int]
 
 
 async def _fetch_all_warnings(db_path: Path) -> list[WarningRow]:
+    """DB에 저장된 모든 경고를 조회합니다.
+
+    반환되는 튜플의 인덱스:
+        0: guild_id
+        1: user_id
+        2: moderator_id
+        3: reason
+        4: created_at (Unix timestamp, 초 단위)
+    """
     async with aiosqlite.connect(db_path) as db:
         cursor = await db.execute(
             """
