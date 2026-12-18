@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import cast
 
 import aiosqlite
 
@@ -81,7 +82,7 @@ async def get_warn_user_id(
     if not row:
         raise WarningNotFoundError("존재하지 않는 경고 ID입니다.")
 
-    return row[0]
+    return cast(int, row[0])
 
 
 async def count_warnings(db: aiosqlite.Connection, guild_id: int, user_id: int) -> int:
@@ -98,7 +99,7 @@ async def count_warnings(db: aiosqlite.Connection, guild_id: int, user_id: int) 
     row = await cursor.fetchone()
     assert row is not None
 
-    return row[0]
+    return cast(int, row[0])
 
 
 async def add_warn(
@@ -196,7 +197,7 @@ async def remove_warn_by_id(
             raise WarningNotFoundError("존재하지 않는 경고 ID입니다.")
 
         await db.commit()
-        return row[0]
+        return cast(int, row[0])
     except BaseException:
         await db.rollback()
         raise
