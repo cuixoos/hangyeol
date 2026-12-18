@@ -1,3 +1,4 @@
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -263,3 +264,37 @@ async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
     user_counts = Counter(row[1] for row in rows)
     assert user_counts[initial_user_id] == MAX_WARNINGS
     assert user_counts[additional_user_id] == MAX_WARNINGS
+
+
+@pytest.mark.asyncio
+async def test_add_warnings_rollback_on_error(
+    monkeypatch: pytest.MonkeyPatch, initialized_db_path: Path
+) -> None:
+    error_message = "강제 오류(테스트 중)"
+    reason = "테스트"
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+
+        async def failing_executemany(
+            query: str, parameters: list[tuple[int, int, int, str, int]]
+        ) -> None:
+            await db.execute(query, parameters[0])
+
+            raise aiosqlite.OperationalError(error_message)
+
+        monkeypatch.setattr(db, "executemany", failing_executemany)
+
+        with pytest.raises(aiosqlite.OperationalError, match=re.escape(error_message)):
+            await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, 2)
+        assert not db.in_transaction
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        cursor = await db.execute(
+            """
+            SELECT *
+            FROM warnings
+            """
+        )
+        row = await cursor.fetchone()
+
+    assert row is None
