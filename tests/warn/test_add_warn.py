@@ -3,13 +3,19 @@ import re
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 import aiosqlite
 import pytest
 
 from database import warndb
 from database.warndb import MAX_REASON_LENGTH, MAX_WARNINGS
+from helpers import (
+    GUILD_ID,
+    MODERATOR_ID,
+    USER_ID,
+    WarningRow,
+    fetch_all_warnings,
+)
 from exceptions.warning import (
     EmptyWarningReasonError,
     WarningAmountHighError,
@@ -17,34 +23,6 @@ from exceptions.warning import (
     WarningLimitExceededError,
     WarningReasonLongError,
 )
-
-GUILD_ID = 1
-USER_ID = 2
-MODERATOR_ID = 3
-
-WarningRow = tuple[int, int, int, str, int]
-
-
-async def _fetch_all_warnings(db_path: Path) -> list[WarningRow]:
-    """DB에 저장된 모든 경고를 조회합니다.
-
-    반환되는 튜플의 인덱스:
-        0: guild_id
-        1: user_id
-        2: moderator_id
-        3: reason
-        4: created_at (Unix timestamp, 초 단위)
-    """
-    async with aiosqlite.connect(db_path) as db:
-        cursor = await db.execute(
-            """
-            SELECT guild_id, user_id, moderator_id, reason, created_at
-            FROM warnings
-            """
-        )
-
-        return cast(list[WarningRow], list(await cursor.fetchall()))
-
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
@@ -68,7 +46,7 @@ async def test_add_warnings_valid(
 
     after = int(datetime.now(UTC).timestamp())
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == amount
 
@@ -108,7 +86,7 @@ async def test_add_warnings_invalid(
         with pytest.raises(expected_exception):
             await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert not rows
 
@@ -146,7 +124,7 @@ async def test_add_warnings_within_limit(
 
     after = int(datetime.now(UTC).timestamp())
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == initial_amount + additional_amount
 
@@ -205,7 +183,7 @@ async def test_add_warnings_exceeds_limit(
 
     after = int(datetime.now(UTC).timestamp())
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == initial_amount
 
@@ -242,7 +220,7 @@ async def test_add_warnings_guild_isolation(initialized_db_path: Path) -> None:
 
     after = int(datetime.now(UTC).timestamp())
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == MAX_WARNINGS * 2
 
@@ -279,7 +257,7 @@ async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
 
     after = int(datetime.now(UTC).timestamp())
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == MAX_WARNINGS * 2
 
@@ -371,7 +349,7 @@ async def test_add_warnings_concurrent_respects_limit(
         assert len(successful_calls) == 1
         assert len(errors) == 1
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
     assert len(rows) == MAX_WARNINGS
 
     for guild_id, user_id, moderator_id, actual_reason, created_at in rows:

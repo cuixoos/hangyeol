@@ -1,43 +1,19 @@
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 import aiosqlite
 import pytest
 
 from database import warndb
+from database.warndb import MAX_WARNINGS
 from exceptions.warning import InsufficientWarningsError
-
-GUILD_ID = 1
-USER_ID = 2
-MODERATOR_ID = 3
-DEFAULT_REASON = "테스트"
-
-MAX_WARNINGS = 10
-MAX_REASON_LENGTH = 100
-
-WarningRow = tuple[int, int, int, str, int]
-
-
-async def _fetch_all_warnings(db_path: Path) -> list[WarningRow]:
-    """DB에 저장된 모든 경고를 조회합니다.
-
-    반환되는 튜플의 인덱스:
-        0: guild_id
-        1: user_id
-        2: moderator_id
-        3: reason
-        4: created_at (Unix timestamp, 초 단위)
-    """
-    async with aiosqlite.connect(db_path) as db:
-        cursor = await db.execute(
-            """
-            SELECT guild_id, user_id, moderator_id, reason, created_at
-            FROM warnings
-            """
-        )
-
-        return cast(list[WarningRow], list(await cursor.fetchall()))
+from helpers import (
+    DEFAULT_REASON,
+    GUILD_ID,
+    MODERATOR_ID,
+    USER_ID,
+    fetch_all_warnings,
+)
 
 
 @pytest.mark.asyncio
@@ -51,7 +27,7 @@ async def test_remove_warnings_all(initialized_db_path: Path, amount: int) -> No
     async with aiosqlite.connect(initialized_db_path) as db:
         await warndb.remove_warn(db, GUILD_ID, USER_ID, amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert not rows
 
@@ -80,7 +56,7 @@ async def test_remove_warnings_partial(
     async with aiosqlite.connect(initialized_db_path) as db:
         await warndb.remove_warn(db, GUILD_ID, USER_ID, remove_amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == initial_amount - remove_amount
 
@@ -121,7 +97,7 @@ async def test_remove_warnings_insufficient_error(
 
         assert not db.in_transaction
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == initial_amount
 
@@ -144,7 +120,7 @@ async def test_remove_warnings_empty(initialized_db_path: Path) -> None:
 
         assert not db.in_transaction
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert not rows
 
@@ -168,7 +144,7 @@ async def test_remove_warnings_guild_isolation(initialized_db_path: Path) -> Non
     async with aiosqlite.connect(initialized_db_path) as db:
         await warndb.remove_warn(db, additional_guild_id, USER_ID, amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == amount
 
@@ -200,7 +176,7 @@ async def test_remove_warnings_user_isolation(initialized_db_path: Path) -> None
     async with aiosqlite.connect(initialized_db_path) as db:
         await warndb.remove_warn(db, GUILD_ID, additional_user_id, amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == amount
 
@@ -236,7 +212,7 @@ async def test_remove_warnings_in_order(initialized_db_path: Path) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
         await warndb.remove_warn(db, GUILD_ID, USER_ID, remove_amount)
 
-    rows = await _fetch_all_warnings(initialized_db_path)
+    rows = await fetch_all_warnings(initialized_db_path)
 
     assert len(rows) == 1
 
