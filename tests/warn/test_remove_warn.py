@@ -3,10 +3,6 @@ from pathlib import Path
 
 import aiosqlite
 import pytest
-
-from database import warndb
-from database.warndb import MAX_WARNINGS
-from exceptions.warning import InsufficientWarningsError
 from helpers import (
     DEFAULT_REASON,
     GUILD_ID,
@@ -14,6 +10,10 @@ from helpers import (
     USER_ID,
     fetch_all_warnings,
 )
+
+from database import warndb
+from database.warndb import MAX_WARNINGS
+from exceptions.warning import InsufficientWarningsError
 
 
 @pytest.mark.asyncio

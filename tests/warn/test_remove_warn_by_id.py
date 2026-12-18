@@ -2,9 +2,6 @@ from pathlib import Path
 
 import aiosqlite
 import pytest
-
-from database import warndb
-from exceptions.warning import WarningNotFoundError
 from helpers import (
     DEFAULT_REASON,
     GUILD_ID,
@@ -12,6 +9,9 @@ from helpers import (
     USER_ID,
     fetch_all_warnings_with_id,
 )
+
+from database import warndb
+from exceptions.warning import WarningNotFoundError
 
 
 @pytest.mark.asyncio
