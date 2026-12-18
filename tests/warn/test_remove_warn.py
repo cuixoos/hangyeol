@@ -13,7 +13,11 @@ from helpers import (
 
 from database import warndb
 from database.warndb import MAX_WARNINGS
-from exceptions.warning import InsufficientWarningsError
+from exceptions.warning import (
+    InsufficientWarningsError,
+    WarningAmountHighError,
+    WarningAmountLowError,
+)
 
 
 @pytest.mark.asyncio
@@ -224,3 +228,35 @@ async def test_remove_warnings_in_order(initialized_db_path: Path) -> None:
             expected_reason,
         )
         assert created_at == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "remove_amount, expected_exception",
+    [
+        (-1, WarningAmountLowError),
+        (0, WarningAmountLowError),
+        (MAX_WARNINGS + 1, WarningAmountHighError),
+    ],
+)
+async def test_remove_warnings_invalid(
+    initialized_db_path: Path,
+    remove_amount: int,
+    expected_exception: type[ValueError],
+) -> None:
+    initial_amount = MAX_WARNINGS
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        await warndb.add_warn(
+            db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, initial_amount
+        )
+
+    async with aiosqlite.connect(initialized_db_path) as db:
+        with pytest.raises(expected_exception):
+            await warndb.remove_warn(db, GUILD_ID, USER_ID, remove_amount)
+
+        assert not db.in_transaction
+
+    rows = await fetch_all_warnings(initialized_db_path)
+
+    assert len(rows) == initial_amount
