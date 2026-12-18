@@ -158,7 +158,7 @@ async def test_add_warnings_within_limit(
             MODERATOR_ID,
         )
 
-    reasons = Counter(row[3] for row in rows)
+    reasons = Counter(reason for _, _, _, reason, _ in rows)
     assert reasons[initial_reason] == initial_amount
     assert reasons[additional_reason] == additional_amount
 
@@ -217,7 +217,7 @@ async def test_add_warnings_exceeds_limit(
             MODERATOR_ID,
         )
 
-    reasons = Counter(row[3] for row in rows)
+    reasons = Counter(reason for _, _, _, reason, _ in rows)
     assert reasons[initial_reason] == initial_amount
     assert reasons[additional_reason] == 0
 
@@ -254,7 +254,7 @@ async def test_add_warnings_guild_isolation(initialized_db_path: Path) -> None:
             reason,
         )
 
-    guild_counts = Counter(row[0] for row in rows)
+    guild_counts = Counter(guild_id for guild_id, _, _, _, _ in rows)
     assert guild_counts[initial_guild_id] == MAX_WARNINGS
     assert guild_counts[additional_guild_id] == MAX_WARNINGS
 
@@ -291,7 +291,7 @@ async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
             reason,
         )
 
-    user_counts = Counter(row[1] for row in rows)
+    user_counts = Counter(user_id for _, user_id, _, _, _ in rows)
     assert user_counts[initial_user_id] == MAX_WARNINGS
     assert user_counts[additional_user_id] == MAX_WARNINGS
 
