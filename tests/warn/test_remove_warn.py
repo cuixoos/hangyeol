@@ -118,7 +118,8 @@ async def test_remove_warnings_insufficient_error(
     async with aiosqlite.connect(initialized_db_path) as db:
         with pytest.raises(InsufficientWarningsError):
             await warndb.remove_warn(db, GUILD_ID, USER_ID, remove_amount)
-            assert not db.in_transaction
+
+        assert not db.in_transaction
 
     rows = await _fetch_all_warnings(initialized_db_path)
 
