@@ -62,9 +62,14 @@ async def test_add_warnings_valid(
 
     assert len(rows) == amount
 
-    for row in rows:
-        assert before <= row[4] <= after
-        assert row[:4] == (GUILD_ID, USER_ID, MODERATOR_ID, reason)
+    for guild_id, user_id, moderator_id, actual_reason, created_at in rows:
+        assert before <= created_at <= after
+        assert (guild_id, user_id, moderator_id, actual_reason) == (
+            GUILD_ID,
+            USER_ID,
+            MODERATOR_ID,
+            reason,
+        )
 
 
 @pytest.mark.asyncio
@@ -135,9 +140,13 @@ async def test_add_warnings_within_limit(
 
     assert len(rows) == initial_amount + additional_amount
 
-    for row in rows:
-        assert before <= row[4] <= after
-        assert row[:3] == (GUILD_ID, USER_ID, MODERATOR_ID)
+    for guild_id, user_id, moderator_id, _, created_at in rows:
+        assert before <= created_at <= after
+        assert (guild_id, user_id, moderator_id) == (
+            GUILD_ID,
+            USER_ID,
+            MODERATOR_ID,
+        )
 
     reasons = Counter(row[3] for row in rows)
     assert reasons[initial_reason] == initial_amount
@@ -190,9 +199,13 @@ async def test_add_warnings_exceeds_limit(
 
     assert len(rows) == initial_amount
 
-    for row in rows:
-        assert before <= row[4] <= after
-        assert row[:3] == (GUILD_ID, USER_ID, MODERATOR_ID)
+    for guild_id, user_id, moderator_id, _, created_at in rows:
+        assert before <= created_at <= after
+        assert (guild_id, user_id, moderator_id) == (
+            GUILD_ID,
+            USER_ID,
+            MODERATOR_ID,
+        )
 
     reasons = Counter(row[3] for row in rows)
     assert reasons[initial_reason] == initial_amount
@@ -223,9 +236,13 @@ async def test_add_warnings_guild_isolation(initialized_db_path: Path) -> None:
 
     assert len(rows) == MAX_WARNINGS * 2
 
-    for row in rows:
-        assert before <= row[4] <= after
-        assert row[1:4] == (USER_ID, MODERATOR_ID, reason)
+    for _, user_id, moderator_id, actual_reason, created_at in rows:
+        assert before <= created_at <= after
+        assert (user_id, moderator_id, actual_reason) == (
+            USER_ID,
+            MODERATOR_ID,
+            reason,
+        )
 
     guild_counts = Counter(row[0] for row in rows)
     assert guild_counts[initial_guild_id] == MAX_WARNINGS
@@ -256,10 +273,13 @@ async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
 
     assert len(rows) == MAX_WARNINGS * 2
 
-    for row in rows:
-        assert before <= row[4] <= after
-        assert row[0] == GUILD_ID
-        assert row[2:4] == (MODERATOR_ID, reason)
+    for guild_id, _, moderator_id, actual_reason, created_at in rows:
+        assert before <= created_at <= after
+        assert (guild_id, moderator_id, actual_reason) == (
+            GUILD_ID,
+            MODERATOR_ID,
+            reason,
+        )
 
     user_counts = Counter(row[1] for row in rows)
     assert user_counts[initial_user_id] == MAX_WARNINGS
@@ -275,9 +295,7 @@ async def test_add_warnings_rollback_on_error(
 
     async with aiosqlite.connect(initialized_db_path) as db:
 
-        async def failing_executemany(
-            query: str, parameters: list[tuple[int, int, int, str, int]]
-        ) -> None:
+        async def failing_executemany(query: str, parameters: list[WarningRow]) -> None:
             await db.execute(query, parameters[0])
 
             raise aiosqlite.OperationalError(error_message)
@@ -286,15 +304,15 @@ async def test_add_warnings_rollback_on_error(
 
         with pytest.raises(aiosqlite.OperationalError, match=re.escape(error_message)):
             await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, 2)
+
         assert not db.in_transaction
 
-    async with aiosqlite.connect(initialized_db_path) as db:
         cursor = await db.execute(
             """
-            SELECT *
+            SELECT 1
             FROM warnings
+            LIMIT 1
             """
         )
-        row = await cursor.fetchone()
 
-    assert row is None
+        assert await cursor.fetchone() is None
