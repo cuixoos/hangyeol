@@ -23,3 +23,23 @@ logs/
 # 개발 환경 설정
 .vscode/
 .idea/
+
+# 테스트
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# 정적 분석 및 린터
+.ruff_cache/
+.mypy_cache/
+
+# 운영체제
+.DS_Store
+Thumbs.db
+
+# 빌드 결과물
+build/
+dist/
+*.egg-info/
