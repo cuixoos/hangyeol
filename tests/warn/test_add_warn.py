@@ -1,3 +1,4 @@
+import asyncio
 import re
 from collections import Counter
 from datetime import UTC, datetime
@@ -325,3 +326,59 @@ async def test_add_warnings_rollback_on_error(
         )
 
         assert await cursor.fetchone() is None
+
+
+@pytest.mark.asyncio
+async def test_add_warnings_concurrent_respects_limit(
+    initialized_db_path: Path,
+) -> None:
+    reason = "테스트"
+    async with (
+        aiosqlite.connect(initialized_db_path) as db1,
+        aiosqlite.connect(initialized_db_path) as db2,
+    ):
+        before = int(datetime.now(UTC).timestamp())
+
+        results = await asyncio.gather(
+            warndb.add_warn(
+                db1,
+                GUILD_ID,
+                USER_ID,
+                MODERATOR_ID,
+                reason,
+                MAX_WARNINGS,
+            ),
+            warndb.add_warn(
+                db2,
+                GUILD_ID,
+                USER_ID,
+                MODERATOR_ID,
+                reason,
+                MAX_WARNINGS,
+            ),
+            return_exceptions=True,
+        )
+
+        after = int(datetime.now(UTC).timestamp())
+
+        successful_calls = [result for result in results if result is None]
+        errors = [
+            result
+            for result in results
+            if isinstance(result, WarningLimitExceededError)
+        ]
+
+        assert len(successful_calls) == 1
+        assert len(errors) == 1
+
+    rows = await _fetch_all_warnings(initialized_db_path)
+    assert len(rows) == MAX_WARNINGS
+
+    for guild_id, user_id, moderator_id, actual_reason, created_at in rows:
+        assert before <= created_at <= after
+        assert (guild_id, user_id, moderator_id, actual_reason) == (
+            GUILD_ID,
+            USER_ID,
+            MODERATOR_ID,
+            reason,
+        )
