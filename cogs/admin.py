@@ -7,7 +7,7 @@ class OwnerCog(commands.Cog):
 
     @commands.command(name="동기화")
     @commands.is_owner()
-    async def sync(self, ctx: commands.Context) -> None:
+    async def sync(self, ctx: commands.Context[commands.Bot]) -> None:
         synced = await self.bot.tree.sync()
         await ctx.send(f"{len(synced)}개 명령어 동기화 완료")
 
