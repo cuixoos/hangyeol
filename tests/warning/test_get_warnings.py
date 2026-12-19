@@ -26,15 +26,14 @@ async def test_get_warnings_valid(initialized_db_path: Path) -> None:
 
     assert len(rows) == amount
 
-    for warning_id, guild_id, user_id, moderator_id, reason, created_at in rows:
-        assert warning_id == 1
-        assert before <= created_at <= after
-        assert (guild_id, user_id, moderator_id, reason) == (
-            GUILD_ID,
-            USER_ID,
-            MODERATOR_ID,
-            DEFAULT_REASON,
-        )
+    for row in rows:
+        assert isinstance(row, aiosqlite.Row)
+        assert row["id"] == 1
+        assert before <= row["created_at"] <= after
+        assert row["guild_id"] == GUILD_ID
+        assert row["user_id"] == USER_ID
+        assert row["moderator_id"] == MODERATOR_ID
+        assert row["reason"] == DEFAULT_REASON
 
 
 @pytest.mark.asyncio
@@ -69,21 +68,19 @@ async def test_get_warnings_guild_isolation(initialized_db_path: Path) -> None:
     assert len(initial_rows) == amount
     assert len(additional_rows) == amount
 
-    for _, guild_id, user_id, moderator_id, reason, _ in initial_rows:
-        assert (guild_id, user_id, moderator_id, reason) == (
-            initial_guild_id,
-            USER_ID,
-            MODERATOR_ID,
-            DEFAULT_REASON,
-        )
+    for row in initial_rows:
+        assert isinstance(row, aiosqlite.Row)
+        assert row["guild_id"] == initial_guild_id
+        assert row["user_id"] == USER_ID
+        assert row["moderator_id"] == MODERATOR_ID
+        assert row["reason"] == DEFAULT_REASON
 
-    for _, guild_id, user_id, moderator_id, reason, _ in additional_rows:
-        assert (guild_id, user_id, moderator_id, reason) == (
-            additional_guild_id,
-            USER_ID,
-            MODERATOR_ID,
-            DEFAULT_REASON,
-        )
+    for row in additional_rows:
+        assert isinstance(row, aiosqlite.Row)
+        assert row["guild_id"] == additional_guild_id
+        assert row["user_id"] == USER_ID
+        assert row["moderator_id"] == MODERATOR_ID
+        assert row["reason"] == DEFAULT_REASON
 
 
 @pytest.mark.asyncio
@@ -111,21 +108,19 @@ async def test_get_warnings_user_isolation(initialized_db_path: Path) -> None:
     assert len(initial_rows) == amount
     assert len(additional_rows) == amount
 
-    for _, guild_id, user_id, moderator_id, reason, _ in initial_rows:
-        assert (guild_id, user_id, moderator_id, reason) == (
-            GUILD_ID,
-            initial_user_id,
-            MODERATOR_ID,
-            DEFAULT_REASON,
-        )
+    for row in initial_rows:
+        assert isinstance(row, aiosqlite.Row)
+        assert row["guild_id"] == GUILD_ID
+        assert row["user_id"] == initial_user_id
+        assert row["moderator_id"] == MODERATOR_ID
+        assert row["reason"] == DEFAULT_REASON
 
-    for _, guild_id, user_id, moderator_id, reason, _ in additional_rows:
-        assert (guild_id, user_id, moderator_id, reason) == (
-            GUILD_ID,
-            additional_user_id,
-            MODERATOR_ID,
-            DEFAULT_REASON,
-        )
+    for row in additional_rows:
+        assert isinstance(row, aiosqlite.Row)
+        assert row["guild_id"] == GUILD_ID
+        assert row["user_id"] == additional_user_id
+        assert row["moderator_id"] == MODERATOR_ID
+        assert row["reason"] == DEFAULT_REASON
 
 
 @pytest.mark.asyncio
@@ -148,4 +143,5 @@ async def test_get_warnings_in_order(initialized_db_path: Path) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
         rows = await warning_db.get_warnings(db, GUILD_ID, USER_ID)
 
-    assert [warning_id for warning_id, *_ in rows] == [3, 4, 1, 2]
+    assert all(isinstance(row, aiosqlite.Row) for row in rows)
+    assert [row["id"] for row in rows] == [3, 4, 1, 2]
