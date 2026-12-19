@@ -14,8 +14,8 @@ from helpers import (
     fetch_all_warnings,
 )
 
-from database import warndb
-from database.warndb import MAX_REASON_LENGTH, MAX_WARNINGS
+from database import warning_db
+from database.warning_db import MAX_REASON_LENGTH, MAX_WARNINGS
 from exceptions.warning import (
     EmptyWarningReasonError,
     WarningAmountHighError,
@@ -43,7 +43,9 @@ async def test_add_warnings_valid(
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount)
+        await warning_db.add_warnings(
+            db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount
+        )
 
     after = int(datetime.now(UTC).timestamp())
 
@@ -85,7 +87,9 @@ async def test_add_warnings_invalid(
 ) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
         with pytest.raises(expected_exception):
-            await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount)
+            await warning_db.add_warnings(
+                db, GUILD_ID, USER_ID, MODERATOR_ID, reason, amount
+            )
 
     rows = await fetch_all_warnings(initialized_db_path)
 
@@ -114,12 +118,12 @@ async def test_add_warnings_within_limit(
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, initial_reason, initial_amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, additional_reason, additional_amount
         )
 
@@ -167,13 +171,13 @@ async def test_add_warnings_exceeds_limit(
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, initial_reason, initial_amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
         with pytest.raises(WarningLimitExceededError):
-            await warndb.add_warn(
+            await warning_db.add_warnings(
                 db,
                 GUILD_ID,
                 USER_ID,
@@ -210,12 +214,12 @@ async def test_add_warnings_guild_isolation(initialized_db_path: Path) -> None:
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, initial_guild_id, USER_ID, MODERATOR_ID, reason, MAX_WARNINGS
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, additional_guild_id, USER_ID, MODERATOR_ID, reason, MAX_WARNINGS
         )
 
@@ -247,12 +251,12 @@ async def test_add_warnings_user_isolation(initialized_db_path: Path) -> None:
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, initial_user_id, MODERATOR_ID, reason, MAX_WARNINGS
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, additional_user_id, MODERATOR_ID, reason, MAX_WARNINGS
         )
 
@@ -292,7 +296,9 @@ async def test_add_warnings_rollback_on_error(
         monkeypatch.setattr(db, "executemany", failing_executemany)
 
         with pytest.raises(aiosqlite.OperationalError, match=re.escape(error_message)):
-            await warndb.add_warn(db, GUILD_ID, USER_ID, MODERATOR_ID, reason, 2)
+            await warning_db.add_warnings(
+                db, GUILD_ID, USER_ID, MODERATOR_ID, reason, 2
+            )
 
         assert not db.in_transaction
 
@@ -319,7 +325,7 @@ async def test_add_warnings_concurrent_respects_limit(
         before = int(datetime.now(UTC).timestamp())
 
         results = await asyncio.gather(
-            warndb.add_warn(
+            warning_db.add_warnings(
                 db1,
                 GUILD_ID,
                 USER_ID,
@@ -327,7 +333,7 @@ async def test_add_warnings_concurrent_respects_limit(
                 reason,
                 MAX_WARNINGS,
             ),
-            warndb.add_warn(
+            warning_db.add_warnings(
                 db2,
                 GUILD_ID,
                 USER_ID,

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
@@ -47,24 +47,30 @@ async def init_db() -> None:
         await db.commit()
 
 
-async def get_warn(
+async def get_warnings(
     db: aiosqlite.Connection, guild_id: int, user_id: int
 ) -> list[aiosqlite.Row]:
-    cursor = await db.execute(
-        """
-        SELECT *
-        FROM warnings
-        WHERE guild_id = ?
-        AND user_id = ?
-        ORDER BY created_at ASC, id ASC
-        """,
-        (guild_id, user_id),
-    )
+    cursor = await db.cursor()
+    cursor.row_factory = aiosqlite.Row
 
-    return list(await cursor.fetchall())
+    try:
+        await cursor.execute(
+            """
+            SELECT *
+            FROM warnings
+            WHERE guild_id = ?
+            AND user_id = ?
+            ORDER BY created_at ASC, id ASC
+            """,
+            (guild_id, user_id),
+        )
+
+        return list(await cursor.fetchall())
+    finally:
+        await cursor.close()
 
 
-async def get_warn_user_id(
+async def get_warnings_user_id(
     db: aiosqlite.Connection, warn_id: int, guild_id: int
 ) -> int:
     cursor = await db.execute(
@@ -102,7 +108,7 @@ async def count_warnings(db: aiosqlite.Connection, guild_id: int, user_id: int) 
     return cast(int, row[0])
 
 
-async def add_warn(
+async def add_warnings(
     db: aiosqlite.Connection,
     guild_id: int,
     user_id: int,
@@ -119,7 +125,7 @@ async def add_warn(
     if not reason.strip():
         raise EmptyWarningReasonError("경고 사유를 입력해야 합니다.")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     created_at = int(now.timestamp())
 
     await db.execute("BEGIN IMMEDIATE")
@@ -145,7 +151,7 @@ async def add_warn(
         raise
 
 
-async def remove_warn(
+async def remove_warnings(
     db: aiosqlite.Connection,
     guild_id: int,
     user_id: int,
@@ -178,7 +184,7 @@ async def remove_warn(
         raise
 
 
-async def remove_warn_by_id(
+async def remove_warnings_by_id(
     db: aiosqlite.Connection, warning_id: int, guild_id: int
 ) -> int:
     try:

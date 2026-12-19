@@ -5,7 +5,7 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
-from database.warndb import init_db
+from database.warning_db import init_db
 
 BASE_DIR = Path(__file__).resolve().parent
 COG_DIR = BASE_DIR / "cogs"

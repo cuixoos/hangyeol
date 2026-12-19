@@ -10,7 +10,7 @@ from helpers import (
     fetch_all_warnings_with_id,
 )
 
-from database import warndb
+from database import warning_db
 from exceptions.warning import WarningNotFoundError
 
 
@@ -19,12 +19,12 @@ async def test_remove_warnings_by_id_valid(initialized_db_path: Path) -> None:
     amount = 2
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        removed_user_id = await warndb.remove_warn_by_id(db, 2, GUILD_ID)
+        removed_user_id = await warning_db.remove_warnings_by_id(db, 2, GUILD_ID)
 
     rows = await fetch_all_warnings_with_id(initialized_db_path)
 
@@ -42,13 +42,13 @@ async def test_remove_warnings_by_id_not_found(initialized_db_path: Path) -> Non
     amount = 1
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
         with pytest.raises(WarningNotFoundError):
-            await warndb.remove_warn_by_id(db, 2, GUILD_ID)
+            await warning_db.remove_warnings_by_id(db, 2, GUILD_ID)
 
         assert not db.in_transaction
 
@@ -63,18 +63,18 @@ async def test_remove_warnings_by_id_guild_isolation(initialized_db_path: Path) 
     another_guild_id = 100
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, another_guild_id, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
         with pytest.raises(WarningNotFoundError):
-            await warndb.remove_warn_by_id(db, 2, GUILD_ID)
+            await warning_db.remove_warnings_by_id(db, 2, GUILD_ID)
 
         assert not db.in_transaction
 

@@ -5,26 +5,24 @@ import aiosqlite
 import pytest
 from helpers import DEFAULT_REASON, GUILD_ID, MODERATOR_ID, USER_ID
 
-from database import warndb
+from database import warning_db
 
 
 @pytest.mark.asyncio
-async def test_get_warn_valid(initialized_db_path: Path) -> None:
+async def test_get_warnings_valid(initialized_db_path: Path) -> None:
     amount = 1
 
     before = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     after = int(datetime.now(UTC).timestamp())
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        db.row_factory = aiosqlite.Row
-
-        rows = await warndb.get_warn(db, GUILD_ID, USER_ID)
+        rows = await warning_db.get_warnings(db, GUILD_ID, USER_ID)
 
     assert len(rows) == amount
 
@@ -42,9 +40,7 @@ async def test_get_warn_valid(initialized_db_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_get_warnings_empty(initialized_db_path: Path) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
-        db.row_factory = aiosqlite.Row
-
-        rows = await warndb.get_warn(db, GUILD_ID, USER_ID)
+        rows = await warning_db.get_warnings(db, GUILD_ID, USER_ID)
 
     assert not rows
 
@@ -55,20 +51,20 @@ async def test_get_warnings_guild_isolation(initialized_db_path: Path) -> None:
     additional_guild_id = 2
     amount = 1
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, initial_guild_id, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, additional_guild_id, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        db.row_factory = aiosqlite.Row
-
-        initial_rows = await warndb.get_warn(db, initial_guild_id, USER_ID)
-        additional_rows = await warndb.get_warn(db, additional_guild_id, USER_ID)
+        initial_rows = await warning_db.get_warnings(db, initial_guild_id, USER_ID)
+        additional_rows = await warning_db.get_warnings(
+            db, additional_guild_id, USER_ID
+        )
 
     assert len(initial_rows) == amount
     assert len(additional_rows) == amount
@@ -97,20 +93,20 @@ async def test_get_warnings_user_isolation(initialized_db_path: Path) -> None:
     amount = 1
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, initial_user_id, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, additional_user_id, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        db.row_factory = aiosqlite.Row
-
-        initial_rows = await warndb.get_warn(db, GUILD_ID, initial_user_id)
-        additional_rows = await warndb.get_warn(db, GUILD_ID, additional_user_id)
+        initial_rows = await warning_db.get_warnings(db, GUILD_ID, initial_user_id)
+        additional_rows = await warning_db.get_warnings(
+            db, GUILD_ID, additional_user_id
+        )
 
     assert len(initial_rows) == amount
     assert len(additional_rows) == amount
@@ -150,8 +146,6 @@ async def test_get_warnings_in_order(initialized_db_path: Path) -> None:
         await db.commit()
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        db.row_factory = aiosqlite.Row
-
-        rows = await warndb.get_warn(db, GUILD_ID, USER_ID)
+        rows = await warning_db.get_warnings(db, GUILD_ID, USER_ID)
 
     assert [warning_id for warning_id, *_ in rows] == [3, 4, 1, 2]

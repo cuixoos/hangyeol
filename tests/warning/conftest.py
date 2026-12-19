@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 
-from database import warndb
+from database import warning_db
 
 
 @pytest.fixture
@@ -16,6 +16,6 @@ async def initialized_db_path(
     monkeypatch: pytest.MonkeyPatch,
     db_path: Path,
 ) -> Path:
-    monkeypatch.setattr(warndb, "DB_PATH", db_path)
-    await warndb.init_db()
+    monkeypatch.setattr(warning_db, "DB_PATH", db_path)
+    await warning_db.init_db()
     return db_path
