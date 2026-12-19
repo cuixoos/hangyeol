@@ -71,7 +71,7 @@ async def get_warnings(
 
 
 async def get_warnings_user_id(
-    db: aiosqlite.Connection, warn_id: int, guild_id: int
+    db: aiosqlite.Connection, warning_id: int, guild_id: int
 ) -> int:
     cursor = await db.execute(
         """
@@ -80,7 +80,7 @@ async def get_warnings_user_id(
         WHERE id = ?
         AND guild_id = ?
         """,
-        (warn_id, guild_id),
+        (warning_id, guild_id),
     )
 
     row = await cursor.fetchone()
