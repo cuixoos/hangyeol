@@ -3,14 +3,14 @@ from pathlib import Path
 import aiosqlite
 import pytest
 
-from database import warndb
+from database import warning_db
 
 
 @pytest.mark.asyncio
 async def test_init_db(monkeypatch: pytest.MonkeyPatch, db_path: Path) -> None:
-    monkeypatch.setattr(warndb, "DB_PATH", db_path)
+    monkeypatch.setattr(warning_db, "DB_PATH", db_path)
 
-    await warndb.init_db()
+    await warning_db.init_db()
 
     async with (
         aiosqlite.connect(db_path) as db,

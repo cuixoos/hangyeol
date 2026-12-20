@@ -1,6 +1,6 @@
 import pytest
 
-from database.warndb import MAX_WARNINGS, _check_amount
+from database.warning_db import MAX_WARNINGS, _check_amount
 from exceptions.warning import (
     WarningAmountHighError,
     WarningAmountLowError,

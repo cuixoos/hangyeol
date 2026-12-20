@@ -3,19 +3,19 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from database.warndb import (
+from database.warning_db import (
     DB_PATH,
     MAX_REASON_LENGTH,
     MAX_WARNINGS,
-    add_warn,
-    get_warn,
-    get_warn_user_id,
-    remove_warn,
-    remove_warn_by_id,
+    add_warnings,
+    get_warnings,
+    get_warnings_user_id,
+    remove_warnings,
+    remove_warnings_by_id,
 )
 
 
-class WarnCog(commands.Cog):
+class WarningCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
@@ -63,9 +63,7 @@ class WarnCog(commands.Cog):
         assert guild_id is not None
 
         async with aiosqlite.connect(DB_PATH) as db:
-            db.row_factory = aiosqlite.Row
-
-            warnings = await get_warn(db, guild_id, user.id)
+            warnings = await get_warnings(db, guild_id, user.id)
 
         if not warnings:
             await interaction.response.send_message(
@@ -136,7 +134,7 @@ class WarnCog(commands.Cog):
 
         moderator_id = interaction.user.id
         async with aiosqlite.connect(DB_PATH) as db:
-            await add_warn(db, guild_id, user.id, moderator_id, reason, amount)
+            await add_warnings(db, guild_id, user.id, moderator_id, reason, amount)
 
         success_message = f"{user.mention}님에게 {amount}회의 경고가 지급되었습니다."
 
@@ -182,7 +180,7 @@ class WarnCog(commands.Cog):
         guild_name = guild.name
 
         async with aiosqlite.connect(DB_PATH) as db:
-            await remove_warn(db, guild_id, user.id, amount)
+            await remove_warnings(db, guild_id, user.id, amount)
 
         success_message = f"{user.mention}님의 경고를 {amount}회 차감하였습니다."
 
@@ -212,9 +210,9 @@ class WarnCog(commands.Cog):
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.describe(warn_id="사용자_경고_조회에서 조회한 경고 ID")
+    @app_commands.describe(warning_id="사용자_경고_조회에서 조회한 경고 ID")
     async def remove_warning_by_id_command(
-        self, interaction: discord.Interaction, warn_id: int
+        self, interaction: discord.Interaction, warning_id: int
     ) -> None:
         guild = interaction.guild
         assert guild is not None
@@ -223,7 +221,7 @@ class WarnCog(commands.Cog):
         guild_name = guild.name
 
         async with aiosqlite.connect(DB_PATH) as db:
-            user_id = await get_warn_user_id(db, warn_id, guild_id)
+            user_id = await get_warnings_user_id(db, warning_id, guild_id)
 
         try:
             member = await guild.fetch_member(user_id)
@@ -235,9 +233,11 @@ class WarnCog(commands.Cog):
         self._check_permission(interaction, member)
 
         async with aiosqlite.connect(DB_PATH) as db:
-            await remove_warn_by_id(db, warn_id, guild_id)
+            await remove_warnings_by_id(db, warning_id, guild_id)
 
-        success_message = f"{member.mention}님의 경고(ID: {warn_id})를 삭제하였습니다."
+        success_message = (
+            f"{member.mention}님의 경고(ID: {warning_id})를 삭제하였습니다."
+        )
 
         await interaction.response.send_message(
             content=success_message,
@@ -261,4 +261,4 @@ class WarnCog(commands.Cog):
 
 
 async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(WarnCog(bot))
+    await bot.add_cog(WarningCog(bot))

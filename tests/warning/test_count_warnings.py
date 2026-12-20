@@ -9,20 +9,20 @@ from helpers import (
     USER_ID,
 )
 
-from database import warndb
-from database.warndb import MAX_WARNINGS
+from database import warning_db
+from database.warning_db import MAX_WARNINGS
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("amount", [1, MAX_WARNINGS // 2, MAX_WARNINGS])
 async def test_count_warnings_valid(initialized_db_path: Path, amount: int) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, USER_ID, MODERATOR_ID, DEFAULT_REASON, amount
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        warning_count = await warndb.count_warnings(db, GUILD_ID, USER_ID)
+        warning_count = await warning_db.count_warnings(db, GUILD_ID, USER_ID)
 
     assert warning_count == amount
 
@@ -30,7 +30,7 @@ async def test_count_warnings_valid(initialized_db_path: Path, amount: int) -> N
 @pytest.mark.asyncio
 async def test_count_warnings_empty(initialized_db_path: Path) -> None:
     async with aiosqlite.connect(initialized_db_path) as db:
-        warning_count = await warndb.count_warnings(db, GUILD_ID, USER_ID)
+        warning_count = await warning_db.count_warnings(db, GUILD_ID, USER_ID)
 
     assert warning_count == 0
 
@@ -45,10 +45,10 @@ async def test_count_warnings_guild_isolation(
     additional_amount = 2
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, initial_guild_id, USER_ID, MODERATOR_ID, DEFAULT_REASON, initial_amount
         )
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db,
             additional_guild_id,
             USER_ID,
@@ -58,8 +58,10 @@ async def test_count_warnings_guild_isolation(
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        initial_count = await warndb.count_warnings(db, initial_guild_id, USER_ID)
-        additional_count = await warndb.count_warnings(db, additional_guild_id, USER_ID)
+        initial_count = await warning_db.count_warnings(db, initial_guild_id, USER_ID)
+        additional_count = await warning_db.count_warnings(
+            db, additional_guild_id, USER_ID
+        )
 
     assert initial_count == initial_amount
     assert additional_count == additional_amount
@@ -75,10 +77,10 @@ async def test_count_warnings_user_isolation(
     additional_amount = 2
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db, GUILD_ID, initial_user_id, MODERATOR_ID, DEFAULT_REASON, initial_amount
         )
-        await warndb.add_warn(
+        await warning_db.add_warnings(
             db,
             GUILD_ID,
             additional_user_id,
@@ -88,8 +90,10 @@ async def test_count_warnings_user_isolation(
         )
 
     async with aiosqlite.connect(initialized_db_path) as db:
-        initial_count = await warndb.count_warnings(db, GUILD_ID, initial_user_id)
-        additional_count = await warndb.count_warnings(db, GUILD_ID, additional_user_id)
+        initial_count = await warning_db.count_warnings(db, GUILD_ID, initial_user_id)
+        additional_count = await warning_db.count_warnings(
+            db, GUILD_ID, additional_user_id
+        )
 
     assert initial_count == initial_amount
     assert additional_count == additional_amount
