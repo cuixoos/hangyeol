@@ -5,6 +5,7 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
+from core.error_handler import handle_app_command_error
 from database.warning_db import init_db
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -33,6 +34,7 @@ class MyBot(commands.Bot):
 
     async def setup_hook(self) -> None:
         await init_db()
+        self.tree.error(handle_app_command_error)
 
         if not COG_DIR.is_dir():
             raise RuntimeError(
