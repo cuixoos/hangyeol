@@ -6,6 +6,7 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 from core.error_handler import handle_app_command_error
+from core.logging_config import configure_logging
 from database.warning_db import init_db
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -65,9 +66,10 @@ class MyBot(commands.Bot):
 
 
 if __name__ == "__main__":
+    configure_logging()
     bot = MyBot()
     try:
-        bot.run(TOKEN)
+        bot.run(TOKEN, log_handler=None)
     except discord.LoginFailure:
         raise RuntimeError(
             "BOT_TOKEN 설정이 잘못되었습니다. .env 파일의 BOT_TOKEN 부분을 확인해주세요."
