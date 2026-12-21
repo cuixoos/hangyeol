@@ -19,7 +19,10 @@ from database.warning_db import (
 logger = logging.getLogger(__name__)
 
 
-class WarningCog(commands.Cog):
+@app_commands.guild_only()
+class WarningCog(
+    commands.GroupCog, group_name="경고", group_description="경고 관련 명령어"
+):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
@@ -90,19 +93,17 @@ class WarningCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="경고_조회",
+        name="조회",
         description="본인의 경고를 조회합니다.",
     )
-    @app_commands.guild_only()
     async def get_warnings_command(self, interaction: discord.Interaction) -> None:
         user = interaction.user
         await self._send_warnings(interaction, user, show_id=False)
 
     @app_commands.command(
-        name="사용자_경고_조회",
+        name="사용자_조회",
         description="특정 유저의 경고를 조회합니다.(관리자용)",
     )
-    @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 조회할 대상")
     async def get_warnings_admin_command(
@@ -113,10 +114,9 @@ class WarningCog(commands.Cog):
         await self._send_warnings(interaction, user, show_id=True)
 
     @app_commands.command(
-        name="경고_지급",
+        name="지급",
         description="특정 유저에게 경고를 지급합니다.(관리자용)",
     )
-    @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(
         user="경고를 지급할 사용자", amount="경고 횟수", reason="경고 사유"
@@ -181,10 +181,9 @@ class WarningCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="경고_차감",
+        name="차감",
         description="특정 유저의 경고를 차감합니다.(관리자용)",
     )
-    @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 차감할 사용자", amount="경고 차감 횟수")
     async def remove_warning_command(
@@ -245,12 +244,11 @@ class WarningCog(commands.Cog):
         )
 
     @app_commands.command(
-        name="경고_id_차감",
+        name="id_제거",
         description="경고 ID를 지정하여 특정 경고 기록 1개를 삭제합니다.(관리자용)",
     )
-    @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.describe(warning_id="사용자_경고_조회에서 조회한 경고 ID")
+    @app_commands.describe(warning_id="/경고 사용자_조회에서 조회한 경고 ID")
     async def remove_warning_by_id_command(
         self, interaction: discord.Interaction, warning_id: int
     ) -> None:
