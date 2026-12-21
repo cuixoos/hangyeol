@@ -1,3 +1,5 @@
+import logging
+
 import aiosqlite
 import discord
 from discord import app_commands
@@ -13,6 +15,8 @@ from database.warning_db import (
     remove_warnings,
     remove_warnings_by_id,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class WarningCog(commands.Cog):
@@ -136,6 +140,14 @@ class WarningCog(commands.Cog):
         async with aiosqlite.connect(DB_PATH) as db:
             await add_warnings(db, guild_id, user.id, moderator_id, reason, amount)
 
+        logger.info(
+            "경고 지급 완료: guild_id=%d, user_id=%d, moderator_id=%d, amount=%d",
+            guild_id,
+            user.id,
+            moderator_id,
+            amount,
+        )
+
         success_message = f"{user.mention}님에게 {amount}회의 경고가 지급되었습니다."
 
         await interaction.response.send_message(
@@ -150,7 +162,16 @@ class WarningCog(commands.Cog):
             )
         except discord.Forbidden:
             dm_status = "대상자에게 DM을 보낼 수 없습니다."
-        except discord.HTTPException:
+        except discord.HTTPException as e:
+            logger.warning(
+                "DM 전송 중 오류가 발생했습니다: %s\nguild_id=%d, user_id=%d, moderator_id=%d, amount=%d",
+                e,
+                guild_id,
+                user.id,
+                moderator_id,
+                amount,
+                exc_info=True,
+            )
             dm_status = "DM 전송 중 오류가 발생했습니다."
         else:
             dm_status = "DM 알림 전송 완료"
@@ -179,8 +200,18 @@ class WarningCog(commands.Cog):
         guild_id = guild.id
         guild_name = guild.name
 
+        moderator_id = interaction.user.id
+
         async with aiosqlite.connect(DB_PATH) as db:
             await remove_warnings(db, guild_id, user.id, amount)
+
+        logger.info(
+            "경고 차감 완료: guild_id=%d, user_id=%d, moderator_id=%d, amount=%d",
+            guild_id,
+            user.id,
+            moderator_id,
+            amount,
+        )
 
         success_message = f"{user.mention}님의 경고를 {amount}회 차감하였습니다."
 
@@ -195,7 +226,16 @@ class WarningCog(commands.Cog):
             )
         except discord.Forbidden:
             dm_status = "대상자에게 DM을 보낼 수 없습니다."
-        except discord.HTTPException:
+        except discord.HTTPException as e:
+            logger.warning(
+                "DM 전송 중 오류가 발생했습니다: %s\nguild_id=%d, user_id=%d, moderator_id=%d, amount=%d",
+                e,
+                guild_id,
+                user.id,
+                moderator_id,
+                amount,
+                exc_info=True,
+            )
             dm_status = "DM 전송 중 오류가 발생했습니다."
         else:
             dm_status = "DM 알림 전송 완료"
@@ -220,6 +260,8 @@ class WarningCog(commands.Cog):
         guild_id = guild.id
         guild_name = guild.name
 
+        moderator_id = interaction.user.id
+
         async with aiosqlite.connect(DB_PATH) as db:
             user_id = await get_warnings_user_id(db, warning_id, guild_id)
 
@@ -234,6 +276,14 @@ class WarningCog(commands.Cog):
 
         async with aiosqlite.connect(DB_PATH) as db:
             await remove_warnings_by_id(db, warning_id, guild_id)
+
+        logger.info(
+            "경고 차감 완료: warning_id=%d, guild_id=%d, user_id=%d, moderator_id=%d",
+            warning_id,
+            guild_id,
+            user_id,
+            moderator_id,
+        )
 
         success_message = (
             f"{member.mention}님의 경고(ID: {warning_id})를 삭제하였습니다."
@@ -250,7 +300,16 @@ class WarningCog(commands.Cog):
             )
         except discord.Forbidden:
             dm_status = "대상자에게 DM을 보낼 수 없습니다."
-        except discord.HTTPException:
+        except discord.HTTPException as e:
+            logger.warning(
+                "DM 전송 중 오류가 발생했습니다: %s\nwarning_id=%d, guild_id=%d, user_id=%d, moderator_id=%d",
+                e,
+                warning_id,
+                guild_id,
+                user_id,
+                moderator_id,
+                exc_info=True,
+            )
             dm_status = "DM 전송 중 오류가 발생했습니다."
         else:
             dm_status = "DM 알림 전송 완료"
