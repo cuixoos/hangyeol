@@ -1,3 +1,5 @@
+import logging
+
 import discord
 from discord import app_commands
 
@@ -11,6 +13,8 @@ from exceptions.warning import (
     WarningNotFoundError,
     WarningReasonLongError,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def handle_app_command_error(
@@ -32,12 +36,14 @@ async def handle_app_command_error(
         elif isinstance(error.original, WarningReasonLongError):
             message = f"경고 사유는 {MAX_REASON_LENGTH}자를 초과할 수 없습니다."
         else:
+            logger.error("예기치 못한 명령어 실행 오류", exc_info=error.original)
             message = "예기치 못한 오류가 발생하였습니다."
     elif isinstance(error, app_commands.MissingPermissions):
         message = "명령어를 실행할 권한이 부족합니다."
     elif isinstance(error, app_commands.CheckFailure):
         message = str(error) or "명령어 실행 조건을 충족하지 못했습니다."
     else:
+        logger.error("예기치 못한 앱 커맨드 오류", exc_info=error)
         message = "예기치 못한 오류가 발생했습니다."
 
     if interaction.response.is_done():
