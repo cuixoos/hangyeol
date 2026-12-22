@@ -66,6 +66,8 @@ class WarningCog(
         *,
         show_id: bool = False,
     ) -> None:
+        await interaction.response.defer(ephemeral=True)
+
         guild_id = interaction.guild_id
         assert guild_id is not None
 
@@ -73,10 +75,10 @@ class WarningCog(
             warnings = await get_warnings(db, guild_id, user.id)
 
         if not warnings:
-            await interaction.response.send_message(
+            await interaction.edit_original_response(
                 content=f"{user.mention}님은 받은 경고가 없습니다.",
-                ephemeral=True,
             )
+            interaction.extras["response_completed"] = True
             return
 
         warning_entries = [
@@ -87,10 +89,11 @@ class WarningCog(
         ]
 
         message = "\n\n".join(warning_entries)
-        await interaction.response.send_message(
+        await interaction.edit_original_response(
             content=f"{user.mention}님의 경고\n\n{message}",
-            ephemeral=True,
         )
+
+        interaction.extras["response_completed"] = True
 
     @app_commands.command(
         name="조회",
@@ -130,6 +133,8 @@ class WarningCog(
     ) -> None:
         self._check_permission(interaction, user)
 
+        await interaction.response.defer(ephemeral=True)
+
         guild = interaction.guild
         assert guild is not None
 
@@ -150,10 +155,11 @@ class WarningCog(
 
         success_message = f"{user.mention}님에게 {amount}회의 경고가 지급되었습니다."
 
-        await interaction.response.send_message(
+        await interaction.edit_original_response(
             content=success_message,
-            ephemeral=True,
         )
+
+        interaction.extras["response_completed"] = True
 
         try:
             await user.send(
@@ -193,6 +199,9 @@ class WarningCog(
         amount: app_commands.Range[int, 1, MAX_WARNINGS],
     ) -> None:
         self._check_permission(interaction, user)
+
+        await interaction.response.defer(ephemeral=True)
+
         guild = interaction.guild
         assert guild is not None
 
@@ -214,10 +223,11 @@ class WarningCog(
 
         success_message = f"{user.mention}님의 경고를 {amount}회 차감하였습니다."
 
-        await interaction.response.send_message(
+        await interaction.edit_original_response(
             content=success_message,
-            ephemeral=True,
         )
+
+        interaction.extras["response_completed"] = True
 
         try:
             await user.send(
@@ -252,6 +262,8 @@ class WarningCog(
     async def remove_warning_by_id_command(
         self, interaction: discord.Interaction, warning_id: int
     ) -> None:
+        await interaction.response.defer(ephemeral=True)
+
         guild = interaction.guild
         assert guild is not None
 
@@ -287,10 +299,11 @@ class WarningCog(
             f"{member.mention}님의 경고(ID: {warning_id})를 삭제하였습니다."
         )
 
-        await interaction.response.send_message(
+        await interaction.edit_original_response(
             content=success_message,
-            ephemeral=True,
         )
+
+        interaction.extras["response_completed"] = True
 
         try:
             await member.send(
