@@ -6,7 +6,7 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
-from core.error_handler import handle_app_command_error
+from core.error_handler import handle_app_command_error, handle_prefix_command_error
 from core.logging_config import configure_logging
 from database.warning_db import init_db
 
@@ -67,6 +67,13 @@ class MyBot(commands.Bot):
                 raise RuntimeError(
                     f"확장 파일을 로드하지 못했습니다. cogs/{path.name}을 확인해주세요."
                 ) from e
+
+    async def on_command_error(
+        self,
+        ctx: commands.Context[commands.Bot | commands.AutoShardedBot],
+        error: commands.CommandError,
+    ) -> None:
+        await handle_prefix_command_error(ctx, error)
 
     async def on_ready(self) -> None:
         logger.info("로그인 완료: %s", self.user)
