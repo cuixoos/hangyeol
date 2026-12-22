@@ -2,6 +2,7 @@ import logging
 
 import discord
 from discord import app_commands
+from discord.ext import commands
 
 from database.warning_db import MAX_REASON_LENGTH, MAX_WARNINGS
 from exceptions.warning import (
@@ -44,7 +45,7 @@ async def handle_app_command_error(
         message = str(error) or "명령어 실행 조건을 충족하지 못했습니다."
     else:
         logger.error("예기치 못한 앱 커맨드 오류", exc_info=error)
-        message = "예기치 못한 오류가 발생했습니다."
+        message = "예기치 못한 오류가 발생하였습니다."
 
     if interaction.response.is_done():
         if (
@@ -57,3 +58,23 @@ async def handle_app_command_error(
             await interaction.followup.send(content=message, ephemeral=True)
     else:
         await interaction.response.send_message(content=message, ephemeral=True)
+
+
+async def handle_prefix_command_error(
+    ctx: commands.Context[commands.Bot | commands.AutoShardedBot],
+    error: commands.CommandError,
+) -> None:
+    if isinstance(error, commands.CommandNotFound):
+        return
+    elif isinstance(error, commands.NotOwner):
+        message = "봇 소유자만 해당 명령어를 실행할 수 있습니다."
+    elif isinstance(error, commands.CheckFailure):
+        message = "명령어 실행 조건을 충족하지 못했습니다."
+    elif isinstance(error, commands.CommandInvokeError):
+        logger.error("예기치 못한 명령어 실행 오류", exc_info=error.original)
+        message = "예기치 못한 오류가 발생하였습니다."
+    else:
+        logger.error("예기치 못한 프리픽스 명령어 오류", exc_info=error)
+        message = "예기치 못한 오류가 발생하였습니다."
+
+    await ctx.send(message)
