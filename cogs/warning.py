@@ -78,7 +78,7 @@ class WarningCog(
             await interaction.edit_original_response(
                 content=f"{user.mention}님은 받은 경고가 없습니다.",
             )
-            interaction.extras["response_completed"] = True
+
             return
 
         warning_entries = [
@@ -109,6 +109,7 @@ class WarningCog(
     )
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 조회할 대상")
+    @app_commands.rename(user="사용자")
     async def get_warnings_admin_command(
         self,
         interaction: discord.Interaction,
@@ -124,6 +125,7 @@ class WarningCog(
     @app_commands.describe(
         user="경고를 지급할 사용자", amount="경고 횟수", reason="경고 사유"
     )
+    @app_commands.rename(user="사용자", amount="횟수", reason="사유")
     async def add_warning_command(
         self,
         interaction: discord.Interaction,
@@ -192,6 +194,7 @@ class WarningCog(
     )
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(user="경고를 차감할 사용자", amount="경고 차감 횟수")
+    @app_commands.rename(user="사용자", amount="횟수")
     async def remove_warning_command(
         self,
         interaction: discord.Interaction,
@@ -259,6 +262,7 @@ class WarningCog(
     )
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.describe(warning_id="/경고 사용자_조회에서 조회한 경고 ID")
+    @app_commands.rename(warning_id="경고_id")
     async def remove_warning_by_id_command(
         self, interaction: discord.Interaction, warning_id: int
     ) -> None:
