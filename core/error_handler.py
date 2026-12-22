@@ -47,6 +47,13 @@ async def handle_app_command_error(
         message = "예기치 못한 오류가 발생했습니다."
 
     if interaction.response.is_done():
-        await interaction.followup.send(content=message, ephemeral=True)
+        if (
+            interaction.response.type
+            == discord.InteractionResponseType.deferred_channel_message
+            and not interaction.extras.get("response_completed", False)
+        ):
+            await interaction.edit_original_response(content=message)
+        else:
+            await interaction.followup.send(content=message, ephemeral=True)
     else:
         await interaction.response.send_message(content=message, ephemeral=True)
